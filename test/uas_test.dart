@@ -261,6 +261,7 @@ void main() {
           'visibility': [10000, 9000, 6000],
           'wind_speed_10m': [10.0, 12.0, 14.0],
           'wind_direction_10m': [90, 90, 135],
+          'uv_index': [1.2, 0.0, 0.0],
         },
         'daily': {
           'time': ['2026-11-21', '2026-11-22'],
@@ -268,6 +269,7 @@ void main() {
           'temperature_2m_max': [18.0, 16.0],
           'temperature_2m_min': [11.0, 10.0],
           'precipitation_sum': [0.4, 5.2],
+          'uv_index_max': [8.4, 6.1],
         },
       };
 
@@ -284,11 +286,44 @@ void main() {
       expect(forecast.current.windDirection, 'E');
       expect(forecast.current.windDirectionTo, 'W');
       expect(forecast.current.visibilityText, '9 km');
+      expect(forecast.current.uvIndex, 0.0);
+      expect(forecast.uvIndexMaxToday, 8.4);
       expect(forecast.slots.length, 2);
       expect(forecast.slots.first.timeLabel, '20:00');
       expect(forecast.daily.length, 2);
       expect(forecast.daily.first.dayLabel, 'Hari ini');
       expect(forecast.daily.first.maxTempC, 18.0);
+      expect(forecast.daily[1].uvIndexMax, 6.1);
+    });
+
+    test('MeteorologyCalculator classifies WHO UV Index levels, Open-Meteo URI requests UV, and cache round-trips UV', () {
+      expect(MeteorologyCalculator.classifyUvIndex(0.0).category, 'Rendah');
+      expect(MeteorologyCalculator.classifyUvIndex(0.0).level, 0);
+      expect(MeteorologyCalculator.classifyUvIndex(4.5).category, 'Sedang');
+      expect(MeteorologyCalculator.classifyUvIndex(4.5).level, 1);
+      expect(MeteorologyCalculator.classifyUvIndex(6.5).category, 'Tinggi');
+      expect(MeteorologyCalculator.classifyUvIndex(6.5).level, 2);
+      expect(MeteorologyCalculator.classifyUvIndex(9.2).category, 'Sangat Tinggi');
+      expect(MeteorologyCalculator.classifyUvIndex(9.2).level, 3);
+      expect(MeteorologyCalculator.classifyUvIndex(11.5).category, 'Ekstrem');
+      expect(MeteorologyCalculator.classifyUvIndex(11.5).level, 4);
+
+      final uri = const BmkgApiConfig().openMeteoForecastUri(
+        latitude: -7.94,
+        longitude: 112.61,
+      );
+      expect(uri.queryParameters['hourly'], contains('uv_index'));
+      expect(uri.queryParameters['daily'], contains('uv_index_max'));
+      expect(uri.queryParameters['current'] ?? '', isNot(contains('uv_index')));
+
+      final sample = _sampleForecast(uvIndex: 6.5, uvIndexMax: 8.2);
+      final encoded = BmkgWeatherDto.toCacheJson(sample);
+      final decoded = BmkgWeatherDto.fromCacheJson(
+        encoded,
+        defaultAttribution: 'Open-Meteo',
+      );
+      expect(decoded.current.uvIndex, 6.5);
+      expect(decoded.daily.first.uvIndexMax, 8.2);
     });
 
     test('OpenMeteoGeocodingDto and UsgsEarthquakeDto parse global search & USGS GeoJSON', () {
@@ -599,6 +634,8 @@ void main() {
           const Offset(0, -600),
         );
         await tester.pumpAndSettle();
+        expect(find.byKey(const Key('uv_index_card')), findsOneWidget);
+        expect(find.text('INDEKS UV'), findsOneWidget);
         expect(
           find.textContaining('Open-Meteo'),
           findsWidgets,
@@ -762,6 +799,8 @@ const EarthquakeEntity _sampleGlobalEarthquake = EarthquakeEntity(
 WeatherForecastEntity _sampleForecast({
   double tempC = 30.0,
   int weatherCode = 60,
+  double? uvIndex = 6.5,
+  double? uvIndexMax = 8.2,
 }) {
   final slot = WeatherSlotEntity(
     localDateTime: DateTime(2026, 11, 20, 15, 0),
@@ -781,6 +820,7 @@ WeatherForecastEntity _sampleForecast({
     visibilityMeters: 7000,
     visibilityText: '7 km',
     analysisDate: '2026-11-20T00:00:00Z',
+    uvIndex: uvIndex,
   );
 
   return WeatherForecastEntity(
@@ -798,6 +838,7 @@ WeatherForecastEntity _sampleForecast({
         avgHumidity: 78,
         totalPrecipitationMm: 2.5,
         currentTempC: tempC,
+        uvIndexMax: uvIndexMax,
       ),
     ],
     fetchedAt: DateTime(2026, 11, 20, 15, 0),

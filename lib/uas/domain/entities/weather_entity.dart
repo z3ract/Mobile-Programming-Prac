@@ -20,6 +20,7 @@ class WeatherSlotEntity {
   final int visibilityMeters;
   final String visibilityText;
   final String analysisDate;
+  final double? uvIndex;
 
   const WeatherSlotEntity({
     required this.localDateTime,
@@ -39,6 +40,7 @@ class WeatherSlotEntity {
     required this.visibilityMeters,
     required this.visibilityText,
     required this.analysisDate,
+    this.uvIndex,
   });
 
   bool get isNightTime => localDateTime.hour >= 18 || localDateTime.hour < 6;
@@ -55,6 +57,7 @@ class DailyWeatherSummaryEntity {
   final int avgHumidity;
   final double totalPrecipitationMm;
   final double? currentTempC;
+  final double? uvIndexMax;
 
   const DailyWeatherSummaryEntity({
     required this.dateKey,
@@ -66,6 +69,7 @@ class DailyWeatherSummaryEntity {
     required this.avgHumidity,
     required this.totalPrecipitationMm,
     this.currentTempC,
+    this.uvIndexMax,
   });
 }
 
@@ -104,6 +108,11 @@ class WeatherForecastEntity {
         current.tempC,
         current.humidity,
       );
+
+  double? get currentUvIndex => current.uvIndex;
+
+  double? get uvIndexMaxToday =>
+      daily.isNotEmpty ? (daily.first.uvIndexMax ?? current.uvIndex) : current.uvIndex;
 
   WeatherForecastEntity copyWith({
     RegionEntity? region,

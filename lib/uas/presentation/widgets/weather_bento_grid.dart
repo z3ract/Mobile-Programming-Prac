@@ -58,6 +58,8 @@ class WeatherBentoGrid extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        _buildUvIndexCard(slot),
       ],
     );
   }
@@ -288,6 +290,125 @@ class WeatherBentoGrid extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             'Hujan ${slot.precipitationMm.toStringAsFixed(1)} mm · ${forecast.region.timezone}.',
+            style: AppTypography.labelCompact(color: AppColors.onSurfaceMuted),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUvIndexCard(WeatherSlotEntity slot) {
+    final double? currentUv = slot.uvIndex;
+    final double? maxUvToday = forecast.uvIndexMaxToday;
+    final guidance = currentUv != null
+        ? MeteorologyCalculator.classifyUvIndex(currentUv)
+        : null;
+    final Color uvColor = currentUv != null
+        ? AppColors.getUvIndexColor(currentUv)
+        : AppColors.onSurfaceMuted;
+    final maxGuidance = maxUvToday != null
+        ? MeteorologyCalculator.classifyUvIndex(maxUvToday)
+        : null;
+
+    return GlassCard(
+      key: const Key('uv_index_card'),
+      padding: const EdgeInsets.all(15),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _buildCardHeader(
+                  icon: Icons.wb_sunny_outlined,
+                  title: 'INDEKS UV',
+                ),
+              ),
+              if (maxUvToday != null && maxGuidance != null)
+                Text(
+                  'Puncak ${maxUvToday.toStringAsFixed(1)} · ${maxGuidance.category}',
+                  style: AppTypography.labelCompact(
+                    color: AppColors.getUvIndexColor(maxUvToday),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                currentUv != null ? currentUv.toStringAsFixed(1) : '--',
+                style: AppTypography.metricLg(),
+              ),
+              if (guidance != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  guidance.category,
+                  style: AppTypography.bodySm(color: AppColors.onSurface)
+                      .copyWith(fontWeight: FontWeight.w500),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 12,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const double dotSize = 12.0;
+                final double maxLeft =
+                    math.max(0.0, constraints.maxWidth - dotSize);
+                final double ratio =
+                    currentUv != null ? (currentUv / 11.0).clamp(0.0, 1.0) : 0.0;
+                final double dotLeft = ratio * maxLeft;
+
+                return Stack(
+                  alignment: Alignment.centerLeft,
+                  children: [
+                    Container(
+                      height: 6,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(4),
+                        gradient: const LinearGradient(
+                          colors: [
+                            Color(0xFF34D399),
+                            Color(0xFFFCD34D),
+                            Color(0xFFF59E0B),
+                            Color(0xFFF43F5E),
+                            Color(0xFFC084FC),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (currentUv != null)
+                      Positioned(
+                        left: dotLeft,
+                        top: 0,
+                        child: Container(
+                          width: dotSize,
+                          height: dotSize,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: uvColor, width: 2.5),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            guidance?.advice ??
+                'Data Indeks UV belum tersedia untuk sumber cuaca ini.',
             style: AppTypography.labelCompact(color: AppColors.onSurfaceMuted),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,

@@ -131,9 +131,9 @@ class BmkgApiConfig {
           'current':
               'temperature_2m,relative_humidity_2m,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m',
           'hourly':
-              'temperature_2m,relative_humidity_2m,precipitation,weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m',
+              'temperature_2m,relative_humidity_2m,precipitation,weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m,uv_index',
           'daily':
-              'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum',
+              'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,uv_index_max',
         },
       );
 

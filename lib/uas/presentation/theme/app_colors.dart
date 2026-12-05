@@ -50,4 +50,12 @@ class AppColors {
     if (magnitude >= 5.0) return secondary;
     return accentEmerald;
   }
+
+  static Color getUvIndexColor(double uvIndex) {
+    if (uvIndex < 3.0) return accentEmerald;
+    if (uvIndex < 6.0) return secondary;
+    if (uvIndex < 8.0) return secondaryContainer;
+    if (uvIndex < 11.0) return accentRose;
+    return const Color(0xFFC084FC);
+  }
 }

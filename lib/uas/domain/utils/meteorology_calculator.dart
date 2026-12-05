@@ -1,5 +1,18 @@
 import 'dart:math' as math;
 
+/// WHO-standard UV Index classification with Indonesian category label and guidance.
+class UvIndexGuidance {
+  final String category;
+  final String advice;
+  final int level;
+
+  const UvIndexGuidance({
+    required this.category,
+    required this.advice,
+    required this.level,
+  });
+}
+
 /// Pure Dart meteorological and geospatial calculations with O(1) compass lookup.
 class MeteorologyCalculator {
   static const double _earthRadiusKm = 6371.0;
@@ -116,6 +129,43 @@ class MeteorologyCalculator {
 
   /// Computes the opposite outflow compass code from incoming azimuth degrees.
   static String oppositeWindCode(int degrees) => degreeToWindCode(degrees + 180);
+
+  /// Classifies UV Index value according to WHO 5-tier scale.
+  static UvIndexGuidance classifyUvIndex(double uvIndex) {
+    if (uvIndex < 3.0) {
+      return const UvIndexGuidance(
+        category: 'Rendah',
+        advice: 'Aman beraktivitas di luar ruangan.',
+        level: 0,
+      );
+    }
+    if (uvIndex < 6.0) {
+      return const UvIndexGuidance(
+        category: 'Sedang',
+        advice: 'Gunakan kacamata hitam dan tabir surya SPF 30+.',
+        level: 1,
+      );
+    }
+    if (uvIndex < 8.0) {
+      return const UvIndexGuidance(
+        category: 'Tinggi',
+        advice: 'Kurangi paparan langsung pukul 10.00–16.00, pakai SPF 30+.',
+        level: 2,
+      );
+    }
+    if (uvIndex < 11.0) {
+      return const UvIndexGuidance(
+        category: 'Sangat Tinggi',
+        advice: 'Hindari sinar matahari langsung, pakai topi & SPF 50+.',
+        level: 3,
+      );
+    }
+    return const UvIndexGuidance(
+      category: 'Ekstrem',
+      advice: 'Hindari aktivitas luar ruangan, perlindungan penuh wajib dipakai.',
+      level: 4,
+    );
+  }
 
   static double _toRadians(double degrees) => degrees * (math.pi / 180.0);
 }

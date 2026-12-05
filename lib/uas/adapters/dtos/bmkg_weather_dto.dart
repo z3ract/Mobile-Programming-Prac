@@ -285,6 +285,7 @@ class BmkgWeatherDto {
       'visibilityMeters': slot.visibilityMeters,
       'visibilityText': slot.visibilityText,
       'analysisDate': slot.analysisDate,
+      'uvIndex': slot.uvIndex,
     };
   }
 
@@ -311,6 +312,7 @@ class BmkgWeatherDto {
       visibilityMeters: _toInt(map['visibilityMeters'], 10000),
       visibilityText: _nonEmpty(map['visibilityText'], '10 km'),
       analysisDate: map['analysisDate']?.toString() ?? '',
+      uvIndex: (map['uvIndex'] as num?)?.toDouble(),
     );
   }
 
@@ -325,6 +327,7 @@ class BmkgWeatherDto {
       'avgHumidity': daily.avgHumidity,
       'totalPrecipitationMm': daily.totalPrecipitationMm,
       'currentTempC': daily.currentTempC,
+      'uvIndexMax': daily.uvIndexMax,
     };
   }
 
@@ -340,6 +343,7 @@ class BmkgWeatherDto {
       avgHumidity: _toInt(map['avgHumidity'], 75),
       totalPrecipitationMm: _toDouble(map['totalPrecipitationMm'], 0.0),
       currentTempC: (map['currentTempC'] as num?)?.toDouble(),
+      uvIndexMax: (map['uvIndexMax'] as num?)?.toDouble(),
     );
   }
 

@@ -144,6 +144,7 @@ class OpenMeteoWeatherDto {
     final windSpeeds = hourly['wind_speed_10m'] as List<dynamic>? ?? const [];
     final windDirs =
         hourly['wind_direction_10m'] as List<dynamic>? ?? const [];
+    final uvIndices = hourly['uv_index'] as List<dynamic>? ?? const [];
 
     final List<WeatherSlotEntity> result = [];
     for (int i = 0; i < times.length; i++) {
@@ -156,6 +157,7 @@ class OpenMeteoWeatherDto {
       final desc = _describeWmo(code);
       final windDeg = _toInt(_elementAt(windDirs, i), 0);
       final visMeters = _toInt(_elementAt(visibilities, i), 10000);
+      final rawUv = _toNullableDouble(_elementAt(uvIndices, i));
       final timeLabel =
           '${localDt.hour.toString().padLeft(2, '0')}:${localDt.minute.toString().padLeft(2, '0')}';
 
@@ -178,6 +180,7 @@ class OpenMeteoWeatherDto {
           visibilityMeters: visMeters,
           visibilityText: _formatVisibility(visMeters),
           analysisDate: rawTime,
+          uvIndex: rawUv != null ? (rawUv < 0 ? 0.0 : rawUv) : null,
         ),
       );
     }
@@ -207,6 +210,7 @@ class OpenMeteoWeatherDto {
       currentMap['wind_direction_10m'],
       closestHourly.windDegree,
     );
+    final rawCurrentUv = _toNullableDouble(currentMap['uv_index']);
     final timeLabel =
         '${localDt.hour.toString().padLeft(2, '0')}:${localDt.minute.toString().padLeft(2, '0')}';
 
@@ -240,6 +244,9 @@ class OpenMeteoWeatherDto {
       visibilityMeters: closestHourly.visibilityMeters,
       visibilityText: closestHourly.visibilityText,
       analysisDate: rawTime.isEmpty ? closestHourly.analysisDate : rawTime,
+      uvIndex: rawCurrentUv != null
+          ? (rawCurrentUv < 0 ? 0.0 : rawCurrentUv)
+          : closestHourly.uvIndex,
     );
   }
 
@@ -270,6 +277,7 @@ class OpenMeteoWeatherDto {
           avgHumidity: currentSlot.humidity,
           totalPrecipitationMm: currentSlot.precipitationMm,
           currentTempC: currentSlot.tempC,
+          uvIndexMax: currentSlot.uvIndex,
         ),
       ];
     }
@@ -281,6 +289,7 @@ class OpenMeteoWeatherDto {
         dailyMap['temperature_2m_min'] as List<dynamic>? ?? const [];
     final precipSums =
         dailyMap['precipitation_sum'] as List<dynamic>? ?? const [];
+    final uvMaxList = dailyMap['uv_index_max'] as List<dynamic>? ?? const [];
 
     final List<DailyWeatherSummaryEntity> summaries = [];
     for (int i = 0; i < times.length; i++) {
@@ -294,6 +303,7 @@ class OpenMeteoWeatherDto {
       final int avgHumidity = (humidList != null && humidList.isNotEmpty)
           ? (humidList.reduce((a, b) => a + b) / humidList.length).round()
           : currentSlot.humidity;
+      final rawUvMax = _toNullableDouble(_elementAt(uvMaxList, i));
 
       final String dayLabel = i == 0
           ? 'Hari ini'
@@ -310,6 +320,7 @@ class OpenMeteoWeatherDto {
           avgHumidity: avgHumidity,
           totalPrecipitationMm: _toDouble(_elementAt(precipSums, i), 0.0),
           currentTempC: i == 0 ? currentSlot.tempC : null,
+          uvIndexMax: rawUvMax != null ? (rawUvMax < 0 ? 0.0 : rawUvMax) : null,
         ),
       );
     }
@@ -364,6 +375,12 @@ class OpenMeteoWeatherDto {
   static double _toDouble(dynamic value, double fallback) {
     if (value is num) return value.toDouble();
     return double.tryParse(value?.toString() ?? '') ?? fallback;
+  }
+
+  static double? _toNullableDouble(dynamic value) {
+    if (value == null) return null;
+    if (value is num) return value.toDouble();
+    return double.tryParse(value.toString());
   }
 
   static int _toInt(dynamic value, int fallback) {
