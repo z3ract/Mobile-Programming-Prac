@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:latlong2/latlong.dart';
 import '../../adapters/controllers/alert_controller.dart';
 import '../../adapters/controllers/atmosphere_controller.dart';
+import '../../domain/entities/notification_preference_entity.dart';
 import '../../domain/entities/nowcast_alert_entity.dart';
 import '../../infrastructure/config/bmkg_api_config.dart';
 import '../theme/app_colors.dart';
@@ -325,12 +326,12 @@ class _AlertCenterScreenState extends State<AlertCenterScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'SIMULASI & UJI NOTIFIKASI PERANGKAT',
+                  'SIMULASI & UJI NOTIFIKASI BENCANA',
                   style: AppTypography.labelUppercase(color: AppColors.primary),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Kirim notifikasi lokal asli ke status bar berdasarkan lokasi & kondisi cuaca BMKG saat ini.',
+                  'Kirim notifikasi lokal asli ke status bar untuk menguji peringatan cuaca ekstrem, gempa bumi, maupun potensi tsunami.',
                   style: AppTypography.bodySm(),
                 ),
                 const SizedBox(height: 12),
@@ -353,6 +354,64 @@ class _AlertCenterScreenState extends State<AlertCenterScreen>
                       ),
                     ),
                   ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 42,
+                        child: OutlinedButton.icon(
+                          key: const Key('test_quake_notification_button'),
+                          onPressed: () =>
+                              alertCtrl.sendTestDisasterNotification(
+                            AlertCategory.earthquake,
+                          ),
+                          icon: const Icon(Icons.waves_rounded, size: 17),
+                          label: const Text('Uji Gempa'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.secondary,
+                            backgroundColor:
+                                AppColors.secondary.withValues(alpha: 0.12),
+                            side: BorderSide(
+                              color:
+                                  AppColors.secondary.withValues(alpha: 0.40),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: SizedBox(
+                        height: 42,
+                        child: OutlinedButton.icon(
+                          key: const Key('test_tsunami_notification_button'),
+                          onPressed: () =>
+                              alertCtrl.sendTestDisasterNotification(
+                            AlertCategory.tsunami,
+                          ),
+                          icon: const Icon(Icons.tsunami_rounded, size: 17),
+                          label: const Text('Uji Tsunami'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.accentRose,
+                            backgroundColor:
+                                AppColors.accentRose.withValues(alpha: 0.14),
+                            side: BorderSide(
+                              color:
+                                  AppColors.accentRose.withValues(alpha: 0.45),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 if (alertCtrl.lastTestStatus.value != null) ...[
                   const SizedBox(height: 8),
@@ -399,6 +458,13 @@ class _AlertCenterScreenState extends State<AlertCenterScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          Text(
+                            '${SeverityVisualRegistry.resolveCategoryLabel(alert.category)} · ${spec.label}',
+                            style: AppTypography.labelUppercase(
+                              color: spec.color,
+                            ).copyWith(fontSize: 10),
+                          ),
+                          const SizedBox(height: 3),
                           Text(
                             alert.title,
                             style: AppTypography.bodyLg().copyWith(fontSize: 14),
@@ -500,6 +566,32 @@ class _AlertCenterScreenState extends State<AlertCenterScreen>
                     activeColor: AppColors.accentRose,
                     onChanged: (val) => alertCtrl.updatePreferences(
                       prefs.copyWith(earthquakeMinMagnitude: val),
+                    ),
+                  ),
+                  SwitchListTile.adaptive(
+                    key: const Key('tsunami_alert_switch'),
+                    contentPadding: EdgeInsets.zero,
+                    activeThumbColor: AppColors.accentRose,
+                    title: Text(
+                      'Peringatan Potensi Tsunami (Prioritas Tinggi)',
+                      style: AppTypography.bodyMd(color: AppColors.onSurface),
+                    ),
+                    value: prefs.enableTsunamiAlert,
+                    onChanged: (val) => alertCtrl.updatePreferences(
+                      prefs.copyWith(enableTsunamiAlert: val),
+                    ),
+                  ),
+                  SwitchListTile.adaptive(
+                    key: const Key('global_quake_alert_switch'),
+                    contentPadding: EdgeInsets.zero,
+                    activeThumbColor: AppColors.primary,
+                    title: Text(
+                      'Notifikasi Gempa Global (USGS M >= 6.0)',
+                      style: AppTypography.bodyMd(color: AppColors.onSurface),
+                    ),
+                    value: prefs.enableGlobalEarthquakeAlert,
+                    onChanged: (val) => alertCtrl.updatePreferences(
+                      prefs.copyWith(enableGlobalEarthquakeAlert: val),
                     ),
                   ),
                 ],

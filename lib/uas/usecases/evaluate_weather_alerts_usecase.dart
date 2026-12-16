@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import '../domain/entities/earthquake_entity.dart';
 import '../domain/entities/notification_preference_entity.dart';
 import '../domain/entities/nowcast_alert_entity.dart';
@@ -23,11 +24,22 @@ class EvaluateWeatherAlertsUseCase {
     required WeatherForecastEntity? forecast,
     required List<NowcastRssItemEntity> nowcasts,
     required EarthquakeEntity? latestQuake,
+    List<EarthquakeEntity> recentQuakes = const [],
+    List<EarthquakeEntity> globalQuakes = const [],
     required NotificationPreferenceEntity preferences,
     bool dispatchOsNotifications = true,
   }) async {
     final List<AlertEvaluationEntity> alerts = [];
     final DateTime now = DateTime.now();
+
+    _evaluateTsunamiHazards(
+      alerts: alerts,
+      region: region,
+      latestQuake: latestQuake,
+      recentQuakes: recentQuakes,
+      globalQuakes: globalQuakes,
+      now: now,
+    );
 
     _evaluateNowcasts(
       alerts: alerts,
@@ -46,15 +58,15 @@ class EvaluateWeatherAlertsUseCase {
       );
     }
 
-    if (latestQuake != null) {
-      _evaluateEarthquake(
-        alerts: alerts,
-        region: region,
-        quake: latestQuake,
-        preferences: preferences,
-        now: now,
-      );
-    }
+    _evaluateEarthquakes(
+      alerts: alerts,
+      region: region,
+      latestQuake: latestQuake,
+      recentQuakes: recentQuakes,
+      globalQuakes: globalQuakes,
+      preferences: preferences,
+      now: now,
+    );
 
     if (dispatchOsNotifications) {
       await _dispatchEnabledNotifications(
@@ -161,28 +173,130 @@ class EvaluateWeatherAlertsUseCase {
     }
   }
 
-  void _evaluateEarthquake({
+  void _evaluateTsunamiHazards({
     required List<AlertEvaluationEntity> alerts,
     required RegionEntity region,
-    required EarthquakeEntity quake,
+    required EarthquakeEntity? latestQuake,
+    required List<EarthquakeEntity> recentQuakes,
+    required List<EarthquakeEntity> globalQuakes,
+    required DateTime now,
+  }) {
+    final Set<String> seenKeys = {};
+    final List<EarthquakeEntity> candidates = [
+      ?latestQuake,
+      ...recentQuakes,
+      ...globalQuakes,
+    ];
+
+    for (final quake in candidates) {
+      if (!quake.hasTsunamiPotential) continue;
+      if (!seenKeys.add(quake.uniqueKey)) continue;
+
+      final distanceText = _formatQuakeDistanceSuffix(region, quake);
+      final sourceLabel = quake.isGlobalSource ? 'USGS' : 'BMKG';
+
+      alerts.add(
+        AlertEvaluationEntity(
+          id: 'tsunami_${quake.uniqueKey}',
+          category: AlertCategory.tsunami,
+          severity: AlertSeverity.danger,
+          title: 'PERINGATAN POTENSI TSUNAMI · $sourceLabel M ${quake.magnitude}',
+          message:
+              '${quake.wilayah}$distanceText • Kedalaman ${quake.kedalaman} • ${quake.jam}.',
+          advice:
+              '${quake.potensi}. Segera jauhi garis pantai dan evakuasi ke dataran yang lebih tinggi.',
+          timestamp: now,
+          isOfficialBmkg: !quake.isGlobalSource,
+          detailUrl: quake.detailUrl,
+        ),
+      );
+    }
+  }
+
+  void _evaluateEarthquakes({
+    required List<AlertEvaluationEntity> alerts,
+    required RegionEntity region,
+    required EarthquakeEntity? latestQuake,
+    required List<EarthquakeEntity> recentQuakes,
+    required List<EarthquakeEntity> globalQuakes,
     required NotificationPreferenceEntity preferences,
     required DateTime now,
   }) {
-    if (quake.magnitudeValue < preferences.earthquakeMinMagnitude) return;
+    final Set<String> seenKeys = {};
 
-    String distanceText = '';
-    final lat = quake.latitude;
-    final lon = quake.longitude;
-    if (lat != null && lon != null) {
-      final km = MeteorologyCalculator.calculateDistanceKm(
-        region.latitude,
-        region.longitude,
-        lat,
-        lon,
+    if (latestQuake != null) {
+      seenKeys.add(latestQuake.uniqueKey);
+      _evaluateSingleEarthquake(
+        alerts: alerts,
+        region: region,
+        quake: latestQuake,
+        minMagnitude: preferences.earthquakeMinMagnitude,
+        now: now,
       );
-      distanceText =
-          ' (~${MeteorologyCalculator.formatDistance(km)} dari ${region.displayTitle})';
     }
+
+    int extraRecentCount = 0;
+    for (final quake in recentQuakes) {
+      if (extraRecentCount >= 2) break;
+      if (!seenKeys.add(quake.uniqueKey)) continue;
+      if (quake.magnitudeValue < preferences.earthquakeMinMagnitude) continue;
+
+      final km = _distanceKm(region, quake);
+      final isSignificant =
+          quake.magnitudeValue >= 6.0 || (km != null && km <= 500.0);
+      if (!isSignificant) continue;
+
+      _evaluateSingleEarthquake(
+        alerts: alerts,
+        region: region,
+        quake: quake,
+        minMagnitude: preferences.earthquakeMinMagnitude,
+        now: now,
+      );
+      extraRecentCount++;
+    }
+
+    if (!preferences.enableGlobalEarthquakeAlert) return;
+
+    int extraGlobalCount = 0;
+    final double globalThreshold =
+        math.max(preferences.earthquakeMinMagnitude, 6.0);
+    for (final quake in globalQuakes) {
+      if (extraGlobalCount >= 2) break;
+      if (!seenKeys.add(quake.uniqueKey)) continue;
+
+      final km = _distanceKm(region, quake);
+      final meetsStrongGlobal = quake.magnitudeValue >= globalThreshold;
+      final meetsNearbyGlobal =
+          quake.magnitudeValue >= preferences.earthquakeMinMagnitude &&
+              km != null &&
+              km <= 500.0;
+      if (!meetsStrongGlobal && !meetsNearbyGlobal) continue;
+
+      _evaluateSingleEarthquake(
+        alerts: alerts,
+        region: region,
+        quake: quake,
+        minMagnitude: preferences.earthquakeMinMagnitude,
+        now: now,
+      );
+      extraGlobalCount++;
+    }
+  }
+
+  void _evaluateSingleEarthquake({
+    required List<AlertEvaluationEntity> alerts,
+    required RegionEntity region,
+    required EarthquakeEntity quake,
+    required double minMagnitude,
+    required DateTime now,
+  }) {
+    if (quake.magnitudeValue < minMagnitude) return;
+
+    final distanceText = _formatQuakeDistanceSuffix(region, quake);
+    final title = quake.isGlobalSource
+        ? 'Gempa Global USGS M ${quake.magnitude}'
+        : 'Gempa BMKG M ${quake.magnitude} SR';
 
     alerts.add(
       AlertEvaluationEntity(
@@ -191,13 +305,35 @@ class EvaluateWeatherAlertsUseCase {
         severity: quake.magnitudeValue >= 6.0 || quake.hasTsunamiPotential
             ? AlertSeverity.danger
             : AlertSeverity.warning,
-        title: 'Gempa BMKG M ${quake.magnitude} SR',
+        title: title,
         message: '${quake.wilayah}$distanceText • ${quake.jam}.',
         advice: quake.potensi,
         timestamp: now,
-        isOfficialBmkg: true,
+        isOfficialBmkg: !quake.isGlobalSource,
+        detailUrl: quake.detailUrl,
       ),
     );
+  }
+
+  double? _distanceKm(RegionEntity region, EarthquakeEntity quake) {
+    final lat = quake.latitude;
+    final lon = quake.longitude;
+    if (lat == null || lon == null) return null;
+    return MeteorologyCalculator.calculateDistanceKm(
+      region.latitude,
+      region.longitude,
+      lat,
+      lon,
+    );
+  }
+
+  String _formatQuakeDistanceSuffix(
+    RegionEntity region,
+    EarthquakeEntity quake,
+  ) {
+    final km = _distanceKm(region, quake);
+    if (km == null) return '';
+    return ' (~${MeteorologyCalculator.formatDistance(km)} dari ${region.displayTitle})';
   }
 
   Future<void> _dispatchEnabledNotifications({
@@ -209,6 +345,7 @@ class EvaluateWeatherAlertsUseCase {
       AlertCategory.rain: preferences.enableRainAlert,
       AlertCategory.heat: preferences.enableHeatAlert,
       AlertCategory.earthquake: preferences.enableEarthquakeAlert,
+      AlertCategory.tsunami: preferences.enableTsunamiAlert,
       AlertCategory.visibility:
           preferences.enableRainAlert || preferences.enableNowcastAlert,
     };

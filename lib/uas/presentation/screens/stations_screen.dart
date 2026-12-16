@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../adapters/controllers/atmosphere_controller.dart';
+import '../../adapters/controllers/auth_controller.dart';
 import '../../adapters/controllers/station_controller.dart';
 import '../../domain/entities/region_entity.dart';
 import '../../domain/entities/station_entity.dart';
@@ -10,6 +11,7 @@ import '../theme/app_typography.dart';
 import '../widgets/bmkg_attribution_footer.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/weather_condition_icon.dart';
+import 'profile_screen.dart';
 
 /// Displays BMKG observation stations with live ADM4 weather telemetry and API latency.
 class StationsScreen extends StatelessWidget {
@@ -33,6 +35,10 @@ class StationsScreen extends StatelessWidget {
           final stations = stationCtrl.stations;
           final onlineCount = stationCtrl.onlineCount;
           final useFahrenheit = atmosphereCtrl.useFahrenheit.value;
+          final authCtrl = Get.isRegistered<AuthController>()
+              ? Get.find<AuthController>()
+              : null;
+          final user = authCtrl?.currentUser.value;
 
           return RefreshIndicator(
             onRefresh: () => stationCtrl.refreshStations(force: true),
@@ -64,6 +70,53 @@ class StationsScreen extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Tooltip(
+                      message: 'Profil & Akun',
+                      child: InkWell(
+                        key: const Key('stations_profile_button'),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => ProfileScreen(
+                                onOpenAlerts: () => onNavigateTab?.call(3),
+                              ),
+                            ),
+                          );
+                        },
+                        borderRadius: BorderRadius.circular(22),
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: user != null
+                                ? AppColors.primaryContainer
+                                    .withValues(alpha: 0.28)
+                                : Colors.white.withValues(alpha: 0.11),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: user != null
+                                  ? AppColors.primary.withValues(alpha: 0.45)
+                                  : Colors.white.withValues(alpha: 0.16),
+                            ),
+                          ),
+                          child: user != null
+                              ? Text(
+                                  user.initials,
+                                  style: AppTypography.labelCompact(
+                                    color: AppColors.onSurface,
+                                  ).copyWith(fontWeight: FontWeight.w700),
+                                )
+                              : const Icon(
+                                  Icons.person_outline_rounded,
+                                  size: 19,
+                                  color: AppColors.onSurface,
+                                ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),

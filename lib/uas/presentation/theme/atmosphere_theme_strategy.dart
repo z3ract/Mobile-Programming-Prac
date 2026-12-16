@@ -257,7 +257,17 @@ class SeverityVisualRegistry {
     AlertCategory.rain: Icons.thunderstorm_rounded,
     AlertCategory.heat: Icons.wb_sunny_rounded,
     AlertCategory.earthquake: Icons.waves_rounded,
+    AlertCategory.tsunami: Icons.tsunami_rounded,
     AlertCategory.visibility: Icons.foggy,
+  };
+
+  static const Map<AlertCategory, String> _categoryLabels = {
+    AlertCategory.nowcast: 'NOWCAST BMKG',
+    AlertCategory.rain: 'CUACA EKSTREM',
+    AlertCategory.heat: 'PANAS EKSTREM',
+    AlertCategory.earthquake: 'GEMPA BUMI',
+    AlertCategory.tsunami: 'POTENSI TSUNAMI',
+    AlertCategory.visibility: 'JARAK PANDANG',
   };
 
   static SeverityVisualSpec resolveSeverity(AlertSeverity severity) {
@@ -266,5 +276,9 @@ class SeverityVisualRegistry {
 
   static IconData resolveCategoryIcon(AlertCategory category) {
     return _categoryIcons[category] ?? Icons.notifications_active_rounded;
+  }
+
+  static String resolveCategoryLabel(AlertCategory category) {
+    return _categoryLabels[category] ?? 'PERINGATAN';
   }
 }

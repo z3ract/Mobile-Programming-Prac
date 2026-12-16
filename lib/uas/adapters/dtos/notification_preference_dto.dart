@@ -8,6 +8,8 @@ class NotificationPreferenceDto {
       'enableHeatAlert': prefs.enableHeatAlert,
       'enableNowcastAlert': prefs.enableNowcastAlert,
       'enableEarthquakeAlert': prefs.enableEarthquakeAlert,
+      'enableTsunamiAlert': prefs.enableTsunamiAlert,
+      'enableGlobalEarthquakeAlert': prefs.enableGlobalEarthquakeAlert,
       'earthquakeMinMagnitude': prefs.earthquakeMinMagnitude,
       'heatThresholdC': prefs.heatThresholdC,
     };
@@ -19,6 +21,8 @@ class NotificationPreferenceDto {
       enableHeatAlert: map['enableHeatAlert'] != false,
       enableNowcastAlert: map['enableNowcastAlert'] != false,
       enableEarthquakeAlert: map['enableEarthquakeAlert'] != false,
+      enableTsunamiAlert: map['enableTsunamiAlert'] != false,
+      enableGlobalEarthquakeAlert: map['enableGlobalEarthquakeAlert'] != false,
       earthquakeMinMagnitude:
           (map['earthquakeMinMagnitude'] as num?)?.toDouble() ?? 5.0,
       heatThresholdC: (map['heatThresholdC'] as num?)?.toDouble() ?? 33.0,

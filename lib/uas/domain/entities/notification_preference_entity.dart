@@ -2,7 +2,7 @@
 enum AlertSeverity { info, advisory, warning, danger }
 
 /// Domain categories for evaluated alerts and user notification filters.
-enum AlertCategory { rain, heat, nowcast, earthquake, visibility }
+enum AlertCategory { rain, heat, nowcast, earthquake, tsunami, visibility }
 
 /// User-configurable alert thresholds and notification preferences.
 class NotificationPreferenceEntity {
@@ -10,6 +10,8 @@ class NotificationPreferenceEntity {
   final bool enableHeatAlert;
   final bool enableNowcastAlert;
   final bool enableEarthquakeAlert;
+  final bool enableTsunamiAlert;
+  final bool enableGlobalEarthquakeAlert;
   final double earthquakeMinMagnitude;
   final double heatThresholdC;
 
@@ -18,6 +20,8 @@ class NotificationPreferenceEntity {
     this.enableHeatAlert = true,
     this.enableNowcastAlert = true,
     this.enableEarthquakeAlert = true,
+    this.enableTsunamiAlert = true,
+    this.enableGlobalEarthquakeAlert = true,
     this.earthquakeMinMagnitude = 5.0,
     this.heatThresholdC = 33.0,
   });
@@ -27,6 +31,8 @@ class NotificationPreferenceEntity {
     bool? enableHeatAlert,
     bool? enableNowcastAlert,
     bool? enableEarthquakeAlert,
+    bool? enableTsunamiAlert,
+    bool? enableGlobalEarthquakeAlert,
     double? earthquakeMinMagnitude,
     double? heatThresholdC,
   }) {
@@ -36,6 +42,9 @@ class NotificationPreferenceEntity {
       enableNowcastAlert: enableNowcastAlert ?? this.enableNowcastAlert,
       enableEarthquakeAlert:
           enableEarthquakeAlert ?? this.enableEarthquakeAlert,
+      enableTsunamiAlert: enableTsunamiAlert ?? this.enableTsunamiAlert,
+      enableGlobalEarthquakeAlert:
+          enableGlobalEarthquakeAlert ?? this.enableGlobalEarthquakeAlert,
       earthquakeMinMagnitude:
           earthquakeMinMagnitude ?? this.earthquakeMinMagnitude,
       heatThresholdC: heatThresholdC ?? this.heatThresholdC,

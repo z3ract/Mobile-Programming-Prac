@@ -33,6 +33,10 @@ class LocalNotificationDispatcher implements INotificationDispatcher {
       channelId: 'terracast_bmkg_seismic',
       channelName: 'Peringatan Gempa Bumi BMKG',
     ),
+    AlertCategory.tsunami: (
+      channelId: 'terracast_disaster_tsunami',
+      channelName: 'Peringatan Dini Tsunami',
+    ),
     AlertCategory.visibility: (
       channelId: 'terracast_weather_visibility',
       channelName: 'Informasi Jarak Pandang',
@@ -121,7 +125,8 @@ class LocalNotificationDispatcher implements INotificationDispatcher {
       final androidDetails = AndroidNotificationDetails(
         channel.channelId,
         channel.channelName,
-        channelDescription: 'Notifikasi atmosfer dan seismik resmi BMKG',
+        channelDescription:
+            'Notifikasi cuaca ekstrem dan potensi bencana gempa & tsunami',
         importance: isUrgent ? Importance.max : Importance.defaultImportance,
         priority: isUrgent ? Priority.high : Priority.defaultPriority,
       );

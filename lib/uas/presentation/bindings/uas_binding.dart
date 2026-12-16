@@ -2,12 +2,14 @@ import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../adapters/controllers/alert_controller.dart';
 import '../../adapters/controllers/atmosphere_controller.dart';
+import '../../adapters/controllers/auth_controller.dart';
 import '../../adapters/controllers/region_picker_controller.dart';
 import '../../adapters/controllers/seismic_controller.dart';
 import '../../adapters/controllers/station_controller.dart';
 import '../../domain/entities/notification_preference_entity.dart';
 import '../../domain/entities/region_entity.dart';
 import '../../domain/entities/weather_entity.dart';
+import '../../domain/repositories/i_auth_repository.dart';
 import '../../domain/repositories/i_earthquake_repository.dart';
 import '../../domain/repositories/i_nowcast_repository.dart';
 import '../../domain/repositories/i_region_repository.dart';
@@ -20,6 +22,7 @@ import '../../infrastructure/http/bmkg_http_client.dart';
 import '../../infrastructure/repositories/bmkg_earthquake_repository.dart';
 import '../../infrastructure/repositories/bmkg_nowcast_repository.dart';
 import '../../infrastructure/repositories/open_meteo_weather_repository.dart';
+import '../../infrastructure/repositories/shared_prefs_auth_repository.dart';
 import '../../infrastructure/repositories/shared_prefs_storage_repository.dart';
 import '../../infrastructure/repositories/wilayah_region_repository.dart';
 import '../../infrastructure/services/geolocator_location_provider.dart';
@@ -39,6 +42,7 @@ class UasBinding extends Bindings {
   final INowcastRepository? nowcastRepositoryOverride;
   final IRegionRepository? regionRepositoryOverride;
   final IStorageRepository? storageRepositoryOverride;
+  final IAuthRepository? authRepositoryOverride;
   final ILocationProvider? locationProviderOverride;
   final INotificationDispatcher? notificationDispatcherOverride;
 
@@ -50,6 +54,7 @@ class UasBinding extends Bindings {
     this.nowcastRepositoryOverride,
     this.regionRepositoryOverride,
     this.storageRepositoryOverride,
+    this.authRepositoryOverride,
     this.locationProviderOverride,
     this.notificationDispatcherOverride,
   });
@@ -74,6 +79,10 @@ class UasBinding extends Bindings {
         (prefs != null
             ? SharedPrefsStorageRepository(prefs: prefs!, config: config)
             : _InMemoryStorageRepository());
+    final authRepo = authRepositoryOverride ??
+        (prefs != null
+            ? SharedPrefsAuthRepository(prefs: prefs!)
+            : InMemoryAuthRepository());
     final locationProvider =
         locationProviderOverride ?? GeolocatorLocationProvider();
     final notificationDispatcher =
@@ -84,8 +93,14 @@ class UasBinding extends Bindings {
     Get.put<INowcastRepository>(nowcastRepo, permanent: true);
     Get.put<IRegionRepository>(regionRepo, permanent: true);
     Get.put<IStorageRepository>(storageRepo, permanent: true);
+    Get.put<IAuthRepository>(authRepo, permanent: true);
     Get.put<ILocationProvider>(locationProvider, permanent: true);
     Get.put<INotificationDispatcher>(notificationDispatcher, permanent: true);
+
+    Get.put<AuthController>(
+      AuthController(authRepository: authRepo),
+      permanent: true,
+    );
 
     final fetchWeatherUseCase = FetchWeatherForecastUseCase(
       weatherRepository: weatherRepo,

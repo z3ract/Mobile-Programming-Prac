@@ -9,6 +9,7 @@ import '../../adapters/controllers/station_controller.dart';
 import '../../domain/entities/earthquake_entity.dart';
 import '../../domain/entities/region_entity.dart';
 import '../../domain/entities/station_entity.dart';
+import '../../domain/services/i_location_provider.dart';
 import '../../domain/utils/meteorology_calculator.dart';
 import '../../infrastructure/config/bmkg_api_config.dart';
 import '../theme/app_colors.dart';
@@ -38,6 +39,7 @@ class _InteractiveMapScreenState extends State<InteractiveMapScreen> {
   bool _showUserLocation = true;
   LatLng? _tappedPoint;
   Worker? _regionWorker;
+  bool _showGpsBanner = false;
 
   @override
   void initState() {
@@ -92,6 +94,9 @@ class _InteractiveMapScreenState extends State<InteractiveMapScreen> {
           final stations = stationCtrl.stations;
           final polygonRings = alertCtrl.activePolygonRings;
           final useFahrenheit = atmosphereCtrl.useFahrenheit.value;
+          final isResolvingGps = atmosphereCtrl.isResolvingGps.value;
+          final gpsNotice = atmosphereCtrl.gpsNotice.value;
+          final gpsError = atmosphereCtrl.gpsErrorType.value;
 
           return Stack(
             children: [
@@ -212,120 +217,179 @@ class _InteractiveMapScreenState extends State<InteractiveMapScreen> {
                 top: 10,
                 left: 16,
                 right: 16,
-                child: GlassCard.dark(
-                  borderRadius: 22,
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GlassCard.dark(
+                      borderRadius: 22,
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Peta Interaktif Global',
-                                  style: AppTypography.headlineSm(),
-                                  overflow: TextOverflow.ellipsis,
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Peta Interaktif Global',
+                                      style: AppTypography.headlineSm(),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Pusat: ${activeRegion.displayTitle} · ${quakes.length + globalQuakes.length} Gempa · ${stations.length} Stasiun',
+                                      style: AppTypography.tabularSm(),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Pusat: ${activeRegion.displayTitle} · ${quakes.length + globalQuakes.length} Gempa · ${stations.length} Stasiun',
-                                  style: AppTypography.tabularSm(),
-                                  overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(width: 8),
+                              Tooltip(
+                                message: 'Sinkronisasi GPS Terkini',
+                                child: InkWell(
+                                  key: const Key('map_gps_sync_button'),
+                                  onTap: isResolvingGps
+                                      ? null
+                                      : () => _syncLiveGps(atmosphereCtrl),
+                                  borderRadius: BorderRadius.circular(22),
+                                  child: Container(
+                                    width: 44,
+                                    height: 44,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primary
+                                          .withValues(alpha: 0.22),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: AppColors.primary
+                                            .withValues(alpha: 0.50),
+                                      ),
+                                    ),
+                                    child: isResolvingGps
+                                        ? const SizedBox(
+                                            width: 17,
+                                            height: 17,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: AppColors.onSurface,
+                                            ),
+                                          )
+                                        : const Icon(
+                                            Icons.my_location_rounded,
+                                            color: AppColors.onSurface,
+                                            size: 19,
+                                          ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Tooltip(
+                                message: 'Pusatkan ke lokasi aktif',
+                                child: InkWell(
+                                  onTap: () {
+                                    _mapController.move(
+                                      userCenter,
+                                      activeRegion.isGpsResolved ? 13.5 : 6.5,
+                                    );
+                                  },
+                                  borderRadius: BorderRadius.circular(22),
+                                  child: Container(
+                                    width: 44,
+                                    height: 44,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.12),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.16),
+                                      ),
+                                    ),
+                                    child: const Icon(
+                                      Icons.center_focus_strong_rounded,
+                                      color: AppColors.onSurface,
+                                      size: 19,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                _buildFilterChip(
+                                  label: 'Lokasi',
+                                  selected: _showUserLocation,
+                                  color: AppColors.primary,
+                                  onTap: () => setState(
+                                    () =>
+                                        _showUserLocation = !_showUserLocation,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                _buildFilterChip(
+                                  label: 'BMKG (${quakes.length})',
+                                  selected: _showEarthquakes,
+                                  color: AppColors.accentRose,
+                                  onTap: () => setState(
+                                    () => _showEarthquakes = !_showEarthquakes,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                _buildFilterChip(
+                                  label:
+                                      'USGS Global (${globalQuakes.length})',
+                                  selected: _showGlobalEarthquakes,
+                                  color: AppColors.secondary,
+                                  onTap: () => setState(
+                                    () => _showGlobalEarthquakes =
+                                        !_showGlobalEarthquakes,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                _buildFilterChip(
+                                  label: 'Stasiun (${stations.length})',
+                                  selected: _showStations,
+                                  color: AppColors.accentEmerald,
+                                  onTap: () => setState(
+                                    () => _showStations = !_showStations,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                _buildFilterChip(
+                                  label:
+                                      'Polygon CAP (${polygonRings.length})',
+                                  selected: _showNowcastPolygons,
+                                  color: AppColors.tertiary,
+                                  onTap: () => setState(
+                                    () => _showNowcastPolygons =
+                                        !_showNowcastPolygons,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Tooltip(
-                            message: 'Pusatkan ke lokasi aktif',
-                            child: InkWell(
-                              onTap: () {
-                                _mapController.move(
-                                  userCenter,
-                                  activeRegion.isGpsResolved ? 13.5 : 6.5,
-                                );
-                              },
-                              borderRadius: BorderRadius.circular(22),
-                              child: Container(
-                                width: 44,
-                                height: 44,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.12),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.16),
-                                  ),
-                                ),
-                                child: const Icon(
-                                  Icons.center_focus_strong_rounded,
-                                  color: AppColors.onSurface,
-                                  size: 19,
-                                ),
-                              ),
-                            ),
-                          ),
                         ],
                       ),
-                      const SizedBox(height: 10),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            _buildFilterChip(
-                              label: 'Lokasi',
-                              selected: _showUserLocation,
-                              color: AppColors.primary,
-                              onTap: () => setState(
-                                () => _showUserLocation = !_showUserLocation,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            _buildFilterChip(
-                              label: 'BMKG (${quakes.length})',
-                              selected: _showEarthquakes,
-                              color: AppColors.accentRose,
-                              onTap: () => setState(
-                                () => _showEarthquakes = !_showEarthquakes,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            _buildFilterChip(
-                              label: 'USGS Global (${globalQuakes.length})',
-                              selected: _showGlobalEarthquakes,
-                              color: AppColors.secondary,
-                              onTap: () => setState(
-                                () => _showGlobalEarthquakes =
-                                    !_showGlobalEarthquakes,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            _buildFilterChip(
-                              label: 'Stasiun (${stations.length})',
-                              selected: _showStations,
-                              color: AppColors.accentEmerald,
-                              onTap: () => setState(
-                                () => _showStations = !_showStations,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            _buildFilterChip(
-                              label: 'Polygon CAP (${polygonRings.length})',
-                              selected: _showNowcastPolygons,
-                              color: AppColors.tertiary,
-                              onTap: () => setState(
-                                () => _showNowcastPolygons =
-                                    !_showNowcastPolygons,
-                              ),
-                            ),
-                          ],
-                        ),
+                    ),
+                    if (_showGpsBanner &&
+                        gpsNotice != null &&
+                        gpsNotice.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      _buildMapGpsBanner(
+                        atmosphereCtrl: atmosphereCtrl,
+                        message: gpsNotice,
+                        gpsError: gpsError,
                       ),
                     ],
-                  ),
+                  ],
                 ),
               ),
               Positioned(
@@ -645,6 +709,96 @@ class _InteractiveMapScreenState extends State<InteractiveMapScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _syncLiveGps(AtmosphereController atmosphereCtrl) async {
+    setState(() {
+      _showGpsBanner = true;
+      _tappedPoint = null;
+    });
+    await atmosphereCtrl.detectGpsLocation();
+    if (!mounted) return;
+    if (atmosphereCtrl.gpsErrorType.value == GpsErrorType.none) {
+      final updated = atmosphereCtrl.activeRegion.value;
+      try {
+        _mapController.move(
+          LatLng(updated.latitude, updated.longitude),
+          14.0,
+        );
+      } catch (_) {
+        // Safe no-op if FlutterMap controller is not attached yet.
+      }
+    }
+  }
+
+  Widget _buildMapGpsBanner({
+    required AtmosphereController atmosphereCtrl,
+    required String message,
+    required GpsErrorType gpsError,
+  }) {
+    final bool isError = gpsError != GpsErrorType.none;
+    final Color accent = isError ? AppColors.secondary : AppColors.tertiary;
+    final String? actionLabel = gpsError == GpsErrorType.serviceDisabled
+        ? 'Buka Pengaturan GPS'
+        : (gpsError == GpsErrorType.permissionDeniedForever
+            ? 'Buka Pengaturan Izin'
+            : null);
+
+    return GlassCard.dark(
+      key: const Key('map_gps_status_banner'),
+      borderRadius: 16,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      borderColor: accent.withValues(alpha: 0.45),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                isError ? Icons.gps_off_rounded : Icons.gps_fixed_rounded,
+                size: 16,
+                color: accent,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  message,
+                  style: AppTypography.labelCompact(color: AppColors.onSurface),
+                ),
+              ),
+              InkWell(
+                onTap: () => setState(() => _showGpsBanner = false),
+                borderRadius: BorderRadius.circular(14),
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 16,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (actionLabel != null) ...[
+            const SizedBox(height: 6),
+            TextButton.icon(
+              onPressed: gpsError == GpsErrorType.serviceDisabled
+                  ? atmosphereCtrl.openGpsSettings
+                  : atmosphereCtrl.openAppLocationSettings,
+              icon: const Icon(Icons.settings_rounded, size: 15),
+              label: Text(actionLabel),
+              style: TextButton.styleFrom(
+                foregroundColor: accent,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

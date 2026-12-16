@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../adapters/controllers/alert_controller.dart';
 import '../../adapters/controllers/atmosphere_controller.dart';
+import '../../adapters/controllers/auth_controller.dart';
 import '../../adapters/controllers/seismic_controller.dart';
 import '../../domain/entities/region_entity.dart';
 import '../../domain/entities/weather_entity.dart';
@@ -19,6 +20,7 @@ import '../widgets/weather_bento_grid.dart';
 import '../widgets/weather_condition_icon.dart';
 import 'detail_gempa_screen.dart';
 import 'location_manager_screen.dart';
+import 'profile_screen.dart';
 
 /// Primary weather & hazard screen modeled on Awan's translucent sky hierarchy
 /// and powered 100% by live BMKG ADM4 forecasts.
@@ -74,7 +76,6 @@ class WeatherHomeScreen extends StatelessWidget {
                 _buildMinimalHeader(
                   context,
                   atmosphereCtrl,
-                  seismicCtrl,
                   alertCtrl,
                   region,
                   useFahrenheit,
@@ -174,12 +175,15 @@ class WeatherHomeScreen extends StatelessWidget {
   Widget _buildMinimalHeader(
     BuildContext context,
     AtmosphereController atmosphereCtrl,
-    SeismicController seismicCtrl,
     AlertController alertCtrl,
     RegionEntity region,
     bool useFahrenheit,
   ) {
     final alertCount = alertCtrl.evaluatedAlerts.length;
+    final authCtrl = Get.isRegistered<AuthController>()
+        ? Get.find<AuthController>()
+        : null;
+    final user = authCtrl?.currentUser.value;
 
     return Row(
       children: [
@@ -306,17 +310,49 @@ class WeatherHomeScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(width: 6),
-        _buildCircleActionButton(
-          tooltip: 'Perbarui Data Cuaca & Gempa',
-          onTap: () {
-            atmosphereCtrl.refreshWeather(force: true);
-            seismicCtrl.refreshAll(force: true);
-            alertCtrl.refreshNowcast(force: true);
-          },
-          child: const Icon(
-            Icons.refresh_rounded,
-            size: 18,
-            color: AppColors.onSurface,
+        Tooltip(
+          message: user != null ? 'Profil (${user.fullName})' : 'Profil & Akun',
+          child: InkWell(
+            key: const Key('weather_profile_button'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => ProfileScreen(
+                    onOpenAlerts: () => onNavigateTab?.call(3),
+                  ),
+                ),
+              );
+            },
+            borderRadius: BorderRadius.circular(22),
+            child: Container(
+              width: 40,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: user != null
+                    ? AppColors.primaryContainer.withValues(alpha: 0.30)
+                    : Colors.white.withValues(alpha: 0.11),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: user != null
+                      ? AppColors.primary.withValues(alpha: 0.50)
+                      : Colors.white.withValues(alpha: 0.16),
+                ),
+              ),
+              child: user != null
+                  ? Text(
+                      user.initials,
+                      style: AppTypography.labelCompact(
+                        color: AppColors.onSurface,
+                      ).copyWith(fontWeight: FontWeight.w700),
+                    )
+                  : const Icon(
+                      Icons.person_outline_rounded,
+                      size: 19,
+                      color: AppColors.onSurface,
+                    ),
+            ),
           ),
         ),
       ],

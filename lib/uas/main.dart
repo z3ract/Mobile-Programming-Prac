@@ -4,9 +4,11 @@ import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'adapters/controllers/alert_controller.dart';
 import 'adapters/controllers/atmosphere_controller.dart';
+import 'adapters/controllers/auth_controller.dart';
 import 'infrastructure/services/local_notification_dispatcher.dart';
 import 'presentation/bindings/uas_binding.dart';
 import 'presentation/screens/alert_center_screen.dart';
+import 'presentation/screens/auth_screen.dart';
 import 'presentation/screens/interactive_map_screen.dart';
 import 'presentation/screens/seismic_screen.dart';
 import 'presentation/screens/stations_screen.dart';
@@ -38,6 +40,7 @@ class TerraCastUasApp extends StatelessWidget {
   final UasBinding? customBinding;
   final LocalNotificationDispatcher? notificationDispatcherOverride;
   final bool enableAmbientMotion;
+  final bool requireAuthGate;
 
   const TerraCastUasApp({
     super.key,
@@ -45,6 +48,7 @@ class TerraCastUasApp extends StatelessWidget {
     this.customBinding,
     this.notificationDispatcherOverride,
     this.enableAmbientMotion = true,
+    this.requireAuthGate = true,
   });
 
   @override
@@ -75,8 +79,49 @@ class TerraCastUasApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: MainUasShell(enableAmbientMotion: enableAmbientMotion),
+      home: _TerraCastRootGate(
+        requireAuthGate: requireAuthGate,
+        enableAmbientMotion: enableAmbientMotion,
+      ),
     );
+  }
+}
+
+/// Switches smoothly between Login/Register gate and the main 5-tab glass shell.
+class _TerraCastRootGate extends StatelessWidget {
+  final bool requireAuthGate;
+  final bool enableAmbientMotion;
+
+  const _TerraCastRootGate({
+    required this.requireAuthGate,
+    required this.enableAmbientMotion,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!requireAuthGate) {
+      return MainUasShell(enableAmbientMotion: enableAmbientMotion);
+    }
+
+    final authCtrl = Get.find<AuthController>();
+    return Obx(() {
+      final Widget activeChild = authCtrl.canEnterApp
+          ? MainUasShell(
+              key: const ValueKey('main_uas_shell'),
+              enableAmbientMotion: enableAmbientMotion,
+            )
+          : AuthScreen(
+              key: const ValueKey('auth_screen'),
+              enableAmbientMotion: enableAmbientMotion,
+            );
+
+      return AnimatedSwitcher(
+        duration: const Duration(milliseconds: 280),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        child: activeChild,
+      );
+    });
   }
 }
 

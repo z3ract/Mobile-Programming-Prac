@@ -50,6 +50,8 @@ class AlertController extends GetxController {
     _workers.addAll([
       ever(_atmosphereController.forecast, (_) => reEvaluateAlerts()),
       ever(_seismicController.autoGempa, (_) => reEvaluateAlerts()),
+      ever(_seismicController.gempaTerkini, (_) => reEvaluateAlerts()),
+      ever(_seismicController.gempaGlobal, (_) => reEvaluateAlerts()),
     ]);
     bootstrap();
   }
@@ -100,6 +102,8 @@ class AlertController extends GetxController {
       forecast: _atmosphereController.forecast.value,
       nowcasts: nowcastItems.toList(),
       latestQuake: _seismicController.autoGempa.value,
+      recentQuakes: _seismicController.gempaTerkini.toList(),
+      globalQuakes: _seismicController.gempaGlobal.toList(),
       preferences: preferences.value,
       dispatchOsNotifications: dispatchOsNotifications,
     );
@@ -112,29 +116,75 @@ class AlertController extends GetxController {
     await reEvaluateAlerts(dispatchOsNotifications: false);
   }
 
-  Future<void> sendTestNotification() async {
+  Future<void> sendTestNotification() =>
+      sendTestDisasterNotification(AlertCategory.nowcast);
+
+  Future<void> sendTestDisasterNotification(AlertCategory category) async {
     await _notificationDispatcher.requestPermissionIfNeeded();
     final region = _atmosphereController.activeRegion.value;
-    final current = _atmosphereController.forecast.value?.current;
-    final conditionText = current != null
-        ? '${current.weatherDesc} (${current.tempC.round()}°C)'
-        : 'Pemantauan aktif BMKG';
+    final now = DateTime.now();
+    final hhmm =
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
 
-    final sampleAlert = AlertEvaluationEntity(
-      id: 'demo_notif_${DateTime.now().millisecondsSinceEpoch}',
-      category: AlertCategory.nowcast,
-      severity: AlertSeverity.warning,
-      title: 'TerraCast Alert • ${region.displayTitle}',
-      message: '$conditionText di ${region.kotkab}.',
-      advice:
-          'Sistem notifikasi dini cuaca & gempa BMKG aktif dan terhubung.',
-      timestamp: DateTime.now(),
-      isOfficialBmkg: true,
-    );
+    late final AlertEvaluationEntity sampleAlert;
+    late final String statusLabel;
+
+    if (category == AlertCategory.earthquake) {
+      final latest = _seismicController.autoGempa.value;
+      final magText = latest?.magnitude ?? '6.1';
+      final wilayahText =
+          latest?.wilayah ?? '45 km BaratDaya ${region.kotkab}';
+      final depthText = latest?.kedalaman ?? '14 km';
+
+      sampleAlert = AlertEvaluationEntity(
+        id: 'demo_quake_${now.millisecondsSinceEpoch}',
+        category: AlertCategory.earthquake,
+        severity: AlertSeverity.danger,
+        title: 'Peringatan Gempa M $magText SR',
+        message: '$wilayahText (Kedalaman $depthText).',
+        advice:
+            'Lindungi kepala, jauhi kaca & bangunan retak, pantau pembaruan resmi BMKG.',
+        timestamp: now,
+        isOfficialBmkg: true,
+      );
+      statusLabel = 'Notifikasi uji Gempa Bumi dikirim ($hhmm).';
+    } else if (category == AlertCategory.tsunami) {
+      sampleAlert = AlertEvaluationEntity(
+        id: 'demo_tsunami_${now.millisecondsSinceEpoch}',
+        category: AlertCategory.tsunami,
+        severity: AlertSeverity.danger,
+        title: 'PERINGATAN POTENSI TSUNAMI • M 7.2 SR',
+        message:
+            'Simulasi gempa dangkal 10 km di lepas pantai dekat ${region.provinsi}.',
+        advice:
+            'Berpotensi tsunami. Segera jauhi pantai dan evakuasi menuju tempat lebih tinggi.',
+        timestamp: now,
+        isOfficialBmkg: true,
+      );
+      statusLabel = 'Notifikasi uji Potensi Tsunami dikirim ($hhmm).';
+    } else {
+      final current = _atmosphereController.forecast.value?.current;
+      final conditionText = current != null
+          ? '${current.weatherDesc} (${current.tempC.round()}°C)'
+          : 'Pemantauan aktif TerraCast';
+
+      sampleAlert = AlertEvaluationEntity(
+        id: 'demo_notif_${now.millisecondsSinceEpoch}',
+        category: AlertCategory.nowcast,
+        severity: AlertSeverity.warning,
+        title: 'TerraCast Alert • ${region.displayTitle}',
+        message: '$conditionText di ${region.kotkab}.',
+        advice:
+            'Sistem notifikasi dini cuaca, gempa & tsunami aktif dan terhubung.',
+        timestamp: now,
+        isOfficialBmkg: true,
+      );
+      statusLabel =
+          'Notifikasi uji Cuaca dikirim untuk ${region.displayTitle} ($hhmm).';
+    }
 
     await _notificationDispatcher.dispatchAlert(sampleAlert);
-    lastTestStatus.value =
-        'Notifikasi uji dikirim untuk ${region.displayTitle} (${DateTime.now().hour.toString().padLeft(2, '0')}:${DateTime.now().minute.toString().padLeft(2, '0')}).';
+    lastTestStatus.value = statusLabel;
   }
 
   List<NowcastRssItemEntity> get matchingProvinceNowcasts {

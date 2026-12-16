@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:master_repo/uas/adapters/controllers/auth_controller.dart';
 import 'package:master_repo/uas/adapters/dtos/bmkg_earthquake_dto.dart';
 import 'package:master_repo/uas/adapters/dtos/bmkg_weather_dto.dart';
+import 'package:master_repo/uas/adapters/dtos/notification_preference_dto.dart';
 import 'package:master_repo/uas/adapters/dtos/open_meteo_geocoding_dto.dart';
 import 'package:master_repo/uas/adapters/dtos/open_meteo_weather_dto.dart';
 import 'package:master_repo/uas/adapters/dtos/usgs_earthquake_dto.dart';
@@ -22,6 +24,7 @@ import 'package:master_repo/uas/domain/strategies/weather_advisory_strategy.dart
 import 'package:master_repo/uas/domain/utils/meteorology_calculator.dart';
 import 'package:master_repo/uas/infrastructure/config/bmkg_api_config.dart';
 import 'package:master_repo/uas/infrastructure/parsers/bmkg_cap_xml_parser.dart';
+import 'package:master_repo/uas/infrastructure/repositories/shared_prefs_auth_repository.dart';
 import 'package:master_repo/uas/main.dart';
 import 'package:master_repo/uas/presentation/bindings/uas_binding.dart';
 import 'package:master_repo/uas/presentation/theme/atmosphere_theme_strategy.dart';
@@ -566,6 +569,148 @@ void main() {
       expect(farUnknownRes.region?.latitude, -7.80);
       expect(farUnknownRes.region?.longitude, 111.50);
     });
+
+    test('EvaluateWeatherAlertsUseCase evaluates tsunami potential, global quakes & NotificationPreferenceDto', () async {
+      final storage = _FakeStorageRepository();
+      final dispatcher = _FakeNotificationDispatcher();
+      final useCase = EvaluateWeatherAlertsUseCase(
+        storageRepository: storage,
+        notificationDispatcher: dispatcher,
+      );
+
+      const tsunamiQuake = EarthquakeEntity(
+        tanggal: '11 Des 2026',
+        jam: '10:00:00 WIB',
+        coordinates: '-8.90,112.40',
+        lintang: '8.90 LS',
+        bujur: '112.40 BT',
+        magnitude: '7.1',
+        kedalaman: '10 km',
+        wilayah: '110 km Selatan Malang, Jawa Timur',
+        potensi: 'Berpotensi tsunami untuk diteruskan pada masyarakat',
+      );
+      const majorGlobalQuake = EarthquakeEntity(
+        tanggal: '11 Des 2026',
+        jam: '08:30:00',
+        coordinates: '35.50,140.10',
+        lintang: '35.50 LU',
+        bujur: '140.10 BT',
+        magnitude: '6.4',
+        kedalaman: '25 km',
+        wilayah: '50 km SE of Honshu, Japan',
+        potensi: 'Tidak ada peringatan tsunami USGS',
+        source: 'USGS',
+      );
+
+      final alerts = await useCase.execute(
+        region: _sampleRegion,
+        forecast: null,
+        nowcasts: const [],
+        latestQuake: tsunamiQuake,
+        globalQuakes: const [majorGlobalQuake],
+        preferences: const NotificationPreferenceEntity(),
+      );
+
+      expect(
+        alerts.any(
+          (a) =>
+              a.category == AlertCategory.tsunami &&
+              a.severity == AlertSeverity.danger,
+        ),
+        true,
+      );
+      expect(
+        alerts.any(
+          (a) =>
+              a.category == AlertCategory.earthquake &&
+              a.title.contains('USGS'),
+        ),
+        true,
+      );
+      expect(
+        dispatcher.dispatchedAlerts.any((a) => a.category == AlertCategory.tsunami),
+        true,
+      );
+
+      const customPrefs = NotificationPreferenceEntity(
+        enableTsunamiAlert: false,
+        enableGlobalEarthquakeAlert: false,
+        earthquakeMinMagnitude: 5.5,
+      );
+      final roundTrip = NotificationPreferenceDto.fromMap(
+        NotificationPreferenceDto.toMap(customPrefs),
+      );
+      expect(roundTrip.enableTsunamiAlert, false);
+      expect(roundTrip.enableGlobalEarthquakeAlert, false);
+      expect(roundTrip.earthquakeMinMagnitude, 5.5);
+
+      final suppressedAlerts = await useCase.execute(
+        region: _sampleRegion,
+        forecast: null,
+        nowcasts: const [],
+        latestQuake: null,
+        globalQuakes: const [majorGlobalQuake],
+        preferences: customPrefs,
+        dispatchOsNotifications: false,
+      );
+      expect(suppressedAlerts, isEmpty);
+    });
+
+    test('InMemoryAuthRepository & AuthController handle register, login, profile update & logout', () async {
+      final repo = InMemoryAuthRepository();
+      final authCtrl = AuthController(authRepository: repo);
+      await authCtrl.bootstrap();
+      expect(authCtrl.isAuthenticated, false);
+
+      final badReg = await authCtrl.register(
+        fullName: 'A',
+        email: 'invalid-email',
+        password: '123',
+      );
+      expect(badReg, false);
+      expect(authCtrl.errorMessage.value, isNotNull);
+
+      final okReg = await authCtrl.register(
+        fullName: 'Budi Santoso',
+        email: 'budi@terracast.id',
+        password: 'password123',
+        domisili: 'Kota Malang',
+      );
+      expect(okReg, true);
+      expect(authCtrl.isAuthenticated, true);
+      expect(authCtrl.currentUser.value?.initials, 'BS');
+
+      final dupReg = await authCtrl.register(
+        fullName: 'Budi Lain',
+        email: 'BUDI@terracast.id',
+        password: 'password123',
+      );
+      expect(dupReg, false);
+
+      final updated = await authCtrl.updateProfile(
+        fullName: 'Budi Santoso',
+        domisili: 'Kota Batu',
+        bio: 'Relawan siaga bencana',
+      );
+      expect(updated, true);
+      expect(authCtrl.currentUser.value?.domisili, 'Kota Batu');
+
+      await authCtrl.logout();
+      expect(authCtrl.isAuthenticated, false);
+
+      final wrongLogin = await authCtrl.login(
+        email: 'budi@terracast.id',
+        password: 'wrongpassword',
+      );
+      expect(wrongLogin, false);
+
+      final goodLogin = await authCtrl.login(
+        email: 'budi@terracast.id',
+        password: 'password123',
+      );
+      expect(goodLogin, true);
+      expect(authCtrl.currentUser.value?.domisili, 'Kota Batu');
+    });
   });
 
   group('UAS Widget Tests - Full Navigation, Location Manager & Alerts', () {
@@ -597,6 +742,7 @@ void main() {
           TerraCastUasApp(
             customBinding: testBinding,
             enableAmbientMotion: false,
+            requireAuthGate: false,
           ),
         );
         await tester.pumpAndSettle();
@@ -652,13 +798,17 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.textContaining('Tokyo Bay, Japan'), findsOneWidget);
 
-        // Tab 3: Peta
+        // Tab 3: Peta + GPS Sync button
         await tester.tap(find.text('Peta'));
         await tester.pumpAndSettle();
         expect(find.text('Peta Interaktif Global'), findsOneWidget);
         expect(find.text('USGS Global (1)'), findsOneWidget);
 
-        // Tab 4: Peringatan + Uji Notifikasi
+        await tester.tap(find.byKey(const Key('map_gps_sync_button')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('map_gps_status_banner')), findsOneWidget);
+
+        // Tab 4: Peringatan + Uji Notifikasi Cuaca, Gempa, & Tsunami
         await tester.tap(find.text('Peringatan'));
         await tester.pumpAndSettle();
         expect(find.text('Pusat Peringatan'), findsOneWidget);
@@ -667,7 +817,20 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Uji Notifikasi Sistem'));
         await tester.pumpAndSettle();
-        expect(fakeDispatcher.dispatchedAlerts.isNotEmpty, true);
+        await tester.tap(find.byKey(const Key('test_quake_notification_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('test_tsunami_notification_button')));
+        await tester.pumpAndSettle();
+        expect(
+          fakeDispatcher.dispatchedAlerts
+              .any((a) => a.category == AlertCategory.earthquake),
+          true,
+        );
+        expect(
+          fakeDispatcher.dispatchedAlerts
+              .any((a) => a.category == AlertCategory.tsunami),
+          true,
+        );
 
         // Tab 5: Stasiun
         await tester.tap(find.text('Stasiun'));
@@ -705,6 +868,7 @@ void main() {
           TerraCastUasApp(
             customBinding: testBinding,
             enableAmbientMotion: false,
+            requireAuthGate: false,
           ),
         );
         await tester.pumpAndSettle();
@@ -735,6 +899,102 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('30'), findsOneWidget);
         expect(find.text('Aktivitas Seismik'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'AuthScreen gate supports Register, Profile edit, Logout, and Login flow end-to-end',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final testBinding = UasBinding(
+          configOverride: const BmkgApiConfig(osmTileTemplate: ''),
+          weatherRepositoryOverride: _FakeWeatherRepository(),
+          earthquakeRepositoryOverride: _FakeEarthquakeRepository(),
+          nowcastRepositoryOverride: _FakeNowcastRepository(),
+          regionRepositoryOverride: _FakeRegionRepository(),
+          storageRepositoryOverride: _FakeStorageRepository(),
+          authRepositoryOverride: InMemoryAuthRepository(),
+          locationProviderOverride: _FakeLocationProvider(),
+          notificationDispatcherOverride: _FakeNotificationDispatcher(),
+        );
+
+        await tester.pumpWidget(
+          TerraCastUasApp(
+            customBinding: testBinding,
+            enableAmbientMotion: false,
+            requireAuthGate: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Starts on AuthScreen gate
+        expect(find.text('TerraCast Nusantara'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('auth_mode_register')));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('auth_name_field')),
+          'Budi Santoso',
+        );
+        await tester.enterText(
+          find.byKey(const Key('auth_email_field')),
+          'budi@terracast.id',
+        );
+        await tester.enterText(
+          find.byKey(const Key('auth_domisili_field')),
+          'Kota Malang',
+        );
+        await tester.enterText(
+          find.byKey(const Key('auth_password_field')),
+          'rahasia123',
+        );
+        await tester.enterText(
+          find.byKey(const Key('auth_confirm_password_field')),
+          'rahasia123',
+        );
+        await tester.tap(find.byKey(const Key('auth_submit_button')));
+        await tester.pumpAndSettle();
+
+        // Enters MainUasShell & shows user initials on Profile button
+        expect(find.text('Dinoyo'), findsWidgets);
+        expect(find.text('BS'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('weather_profile_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Profil Pengguna'), findsOneWidget);
+        expect(find.text('Budi Santoso'), findsWidgets);
+
+        await tester.enterText(
+          find.byKey(const Key('profile_domisili_field')),
+          'Kota Batu',
+        );
+        await tester.tap(find.byKey(const Key('profile_save_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Profil berhasil diperbarui.'), findsOneWidget);
+        expect(find.text('Kota Batu'), findsWidgets);
+
+        await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('profile_logout_button')));
+        await tester.pumpAndSettle();
+
+        // Back on AuthScreen; login again with registered credentials
+        expect(find.byKey(const Key('auth_mode_login')), findsOneWidget);
+        await tester.enterText(
+          find.byKey(const Key('auth_email_field')),
+          'budi@terracast.id',
+        );
+        await tester.enterText(
+          find.byKey(const Key('auth_password_field')),
+          'rahasia123',
+        );
+        await tester.tap(find.byKey(const Key('auth_submit_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Dinoyo'), findsWidgets);
       },
     );
   });
