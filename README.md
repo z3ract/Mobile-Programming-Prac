@@ -19,6 +19,6 @@
 | 10 | 06 | 10 | Desain GUI, Navigasi, dan Integrasi API dengan JSON Serialization di Flutter | - | [Program](https://github.com/z3ract/Mobile-Programming-Prac/tree/main/lib/modul_10) |
 | 11 | 07 | 11 | Manajemen State dengan GetX | [Modul 11](https://drive.google.com/file/d/1h5FORD78Q97BWzl5Xmpy4VvHj8_ScxqA/view?usp=sharing) | [Program](https://github.com/z3ract/Mobile-Programming-Prac/tree/main/lib/modul_11) |
 | 12 | 08 | UTS | Ujian Tengah Semester | [UTS](https://drive.google.com/file/d/1WoxcPY_I5459D5_kDoLsOH-gmV6bI56x/view?usp=sharing) | [Program](https://github.com/z3ract/Mobile-Programming-Prac/tree/main/lib/uts) |
-| 13 | 09 | 12 | Akses Lokasi dengan GPS di Flutter | - | - |
-| 14 | 10 | 13 | Operasi CRUD (Create, Read, Update, Delete) di Flutter dengan REST API | - | - |
+| 13 | 09 | 12 | Akses Lokasi dengan GPS di Flutter | [Modul 12](https://drive.google.com/file/d/1Xsqe38GL-efV3QE1UjMBrqGjp-FdDZ5t/view?usp=sharing) | [Program](https://github.com/z3ract/Mobile-Programming-Prac/tree/main/lib/modul_12) |
+| 14 | 10 | 13 | Operasi CRUD (Create, Read, Update, Delete) di Flutter dengan REST API | [Modul 13](https://drive.google.com/file/d/1nXCWYKI26HAAhQw4L1l7cxip9OqgFx97/view?usp=sharing) | [Program](https://github.com/z3ract/Mobile-Programming-Prac/tree/main/lib/modul_13) |
 | 15 | 11 | UAS | Ujian Akhir Semester | [UAS](https://drive.google.com/file/d/19fljcfKs3CJ-Fn4HacNHYMZ85L-d_KO6/view?usp=sharing) | [Program](https://github.com/z3ract/Mobile-Programming-Prac/tree/main/lib/uas) |
